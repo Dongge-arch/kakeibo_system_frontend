@@ -25,7 +25,7 @@ type Props = {
   onOpenSettings: () => void;
 };
 
-type LinkageGroupKey = "transport" | "shopping" | "other";
+type LinkageGroupKey = "transport" | "shopping" | "payment" | "bank" | "other";
 type LinkageSupportStatus = "supported" | "planned";
 type LinkageAutomationMode = "automatic" | "manual" | "planned";
 type LinkageIcon = "train" | "shopping" | "store" | "etc" | "card";
@@ -300,6 +300,97 @@ const SERVICE_DEFINITIONS: LinkageService[] = [
     enabled: false
   },
   {
+    connectionType: "MERCARI_MARKET",
+    group: "shopping",
+    displayName: "メルカリ購入",
+    supplierName: "株式会社メルカリ",
+    invoiceRegistrationNumber: "MERCARI",
+    historyName: "メルカリ購入履歴",
+    description: "購入した商品を小票として自動登録します。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    icon: "shopping",
+    configured: false,
+    enabled: false
+  },
+  {
+    connectionType: "MERCARD",
+    group: "payment",
+    displayName: "メルカード",
+    supplierName: "株式会社メルペイ",
+    invoiceRegistrationNumber: "",
+    historyName: "メルカード利用明細",
+    description: "カード利用明細を出費源として取り込みます。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    icon: "card",
+    configured: false,
+    enabled: false
+  },
+  {
+    connectionType: "PAYPAY",
+    group: "payment",
+    displayName: "PayPay",
+    supplierName: "PayPay株式会社",
+    invoiceRegistrationNumber: "",
+    historyName: "PayPay取引履歴",
+    description: "PayPay取引を出費源として取り込みます。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    icon: "card",
+    configured: false,
+    enabled: false
+  },
+  {
+    connectionType: "MUFG_BANK",
+    group: "bank",
+    displayName: "三菱UFJ銀行口座",
+    supplierName: "株式会社三菱UFJ銀行",
+    invoiceRegistrationNumber: "",
+    historyName: "三菱UFJダイレクト入出金明細",
+    description: "口座明細を出費源として取り込みます。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    icon: "card",
+    configured: false,
+    enabled: false
+  },
+  {
+    connectionType: "MDC",
+    group: "payment",
+    displayName: "My Digital Connect",
+    supplierName: "三菱UFJニコス株式会社",
+    invoiceRegistrationNumber: "",
+    historyName: "三菱UFJカード利用明細",
+    description: "カード利用明細を出費源として取り込みます。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    icon: "card",
+    configured: false,
+    enabled: false
+  },
+  {
+    connectionType: "GMAIL",
+    group: "other",
+    displayName: "Gmail電子レシート",
+    supplierName: "Google Gmail",
+    invoiceRegistrationNumber: "",
+    historyName: "当日受信メール",
+    description: "当日の領収書・注文メールを小票として取り込みます。",
+    supportStatus: "supported",
+    automationMode: "automatic",
+    executionLocation: "aws",
+    authMode: "oauth",
+    icon: "shopping",
+    configured: false,
+    enabled: false
+  },
+  {
     connectionType: "ETC",
     group: "other",
     displayName: "ETC利用照会サービス",
@@ -319,6 +410,8 @@ const SERVICE_DEFINITIONS: LinkageService[] = [
 const SERVICE_GROUPS: { key: LinkageGroupKey; title: string; description: string }[] = [
   { key: "transport", title: "交通カード", description: "Suica、PASMOなど交通系ICカードの利用履歴を管理します。" },
   { key: "shopping", title: "ショッピング", description: "Amazon、楽天、Nitoriなど購入履歴の連携候補を管理します。" },
+  { key: "payment", title: "決済・クレジットカード", description: "カード・QR決済の取引を小票と照合します。" },
+  { key: "bank", title: "銀行口座", description: "口座の入出金明細を出費源として管理します。" },
   { key: "other", title: "その他", description: "ETCなど交通カード・ショッピング以外の連携を管理します。" }
 ];
 
@@ -346,6 +439,7 @@ function runStatusLabel(result: AutoLinkageRunResult): string {
   if (result.status === "CAPTCHA_REQUIRED") return "画像認証が必要です";
   if (result.status === "OTP_REQUIRED") return "確認コードが必要です";
   if (result.status === "CHALLENGE_REQUIRED") return "Amazonの追加確認が必要です";
+  if (result.status === "SERVER_QUEUED") return "Serverで取り込み中です";
   if (
     result.status === "COMPLETED"
     && (result.insertedCount ?? 0) === 0
@@ -464,11 +558,35 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
     }
   }
 
+  async function connectGmail() {
+    setBusy(true);
+    try {
+      const result = await api.autoLinkage.gmailOAuthStart();
+      window.open(result.authorizationUrl, "gmail-oauth", "width=620,height=760,noopener,noreferrer");
+      notify("Google連携画面を開きました。完了後に一覧を更新してください。", "info");
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function waitForServer(result: AutoLinkageRunResult) {
+    if (result.status !== "SERVER_QUEUED" || !result.jobId) return result;
+    for (let count = 0; count < 24; count += 1) {
+      await new Promise(resolve => window.setTimeout(resolve, 2500));
+      const current = await api.autoLinkage.run(selected!.connectionType, { runAction: "start", jobId: result.jobId });
+      if (!["SERVER_QUEUED"].includes(current.status)) return current;
+    }
+    return result;
+  }
+
   async function runManualLinkage() {
     if (!isSupportedService(selected)) return;
     setBusy(true);
     try {
-      const result = await api.autoLinkage.run(selected.connectionType, { runAction: "start" });
+      const firstResult = await api.autoLinkage.run(selected.connectionType, { runAction: "start" });
+      const result = await waitForServer(firstResult);
       setRunResult(result);
       setCaptcha("");
       const defaultMessage = selected.connectionType === "SUICA"
@@ -486,12 +604,14 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
     if (!isSupportedService(selected) || !runResult?.challengeId || !captcha.trim()) return;
     setBusy(true);
     try {
-      const result = await api.autoLinkage.run(selected.connectionType, {
+      const submitted = await api.autoLinkage.run(selected.connectionType, {
         runAction: "submit",
         challengeId: runResult.challengeId,
         captcha: captcha.trim(),
-        verificationCode: captcha.trim()
+        verificationCode: captcha.trim(),
+        jobId: runResult.jobId
       });
+      const result = await waitForServer(submitted);
       setRunResult(result);
       notify(result.message || `${selected.displayName}のデータ連携を実行しました。`, result.ok ? "success" : "error");
     } catch (error) {
@@ -601,7 +721,15 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
               </div>
             ) : (
               <>
-                <div className="linkage-credential-grid">
+                {selected.authMode === "oauth" ? (
+                  <div className="linkage-oauth-action">
+                    <p className="setting-description">Googleの同意画面で、Gmailの読取専用アクセスを許可します。送信・削除は行いません。</p>
+                    <button type="button" className="command-button command-button--primary" disabled={busy || !featureEnabled} onClick={connectGmail}>
+                      <LogIn size={17} />Googleアカウントを連携
+                    </button>
+                    <button type="button" className="command-button" disabled={busy} onClick={loadPlaces}>連携状態を更新</button>
+                  </div>
+                ) : <><div className="linkage-credential-grid">
                   <label className="field">
                     <span>会員ID・メールアドレス</span>
                     <input value={accountId} autoComplete="username" onChange={event => setAccountId(event.target.value)} />
@@ -633,6 +761,7 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
                     ? "パスワードを入力しない場合は保存済みのパスワードを使用します。実際のログイン確認は取り込み時に行います。"
                     : "ログイン情報を保存すると取り込みを実行できます。実際のログイン確認は取り込み時に行います。"}
                 </p>
+                </>}
               </>
             )}
           </div>
@@ -668,7 +797,7 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
             <button
               type="button"
               className="command-button linkage-run-button"
-              disabled={busy || !featureEnabled || !isSupportedService(selected) || !selected.configured || selected.executionLocation === "server"}
+              disabled={busy || !featureEnabled || !isSupportedService(selected) || !selected.configured}
               onClick={runManualLinkage}
             >
               <Play size={17} />{busy ? "取り込み中..." : `${selected.displayName}履歴を取り込む`}
@@ -680,7 +809,7 @@ export function AutoLinkagePage({ notify, featureEnabled, onOpenSettings }: Prop
               <p className="linkage-disabled-reason">ログイン情報を保存すると実行できます。</p>
             )}
             {selected.supportStatus !== "planned" && selected.executionLocation === "server" && (
-              <p className="linkage-disabled-reason">このサービスはAWS IP制限を避けるため、Armbianサーバーから毎日自動実行します。</p>
+              <p className="linkage-disabled-reason">このサービスはArmbianサーバーで取り込みます。</p>
             )}
             {runResult?.status === "CAPTCHA_REQUIRED" && runResult.captchaImage && (
               <div className="suica-captcha-panel">

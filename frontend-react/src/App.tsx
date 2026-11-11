@@ -26,6 +26,7 @@ import { ModuleShell } from "./components/ModuleShell";
 import { ChildcarePage } from "./pages/ChildcarePage";
 import { MealPage } from "./pages/MealPage";
 import { PortalPage, type PortalModule } from "./pages/PortalPage";
+import { ExpenseSourcesPage } from "./pages/ExpenseSourcesPage";
 import "./styles/app.css";
 import "./styles/modules.css";
 
@@ -289,6 +290,7 @@ function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPo
     if (page === "receipts") {
       return <ReceiptsPage category1={master.category1} category2={master.category2} onChanged={refreshDashboard} notify={notify} />;
     }
+    if (page === "expense-sources") return <ExpenseSourcesPage notify={notify} />;
     if (page === "income") {
       return <IncomePage salaryCategories={master.salaryCategories} onChanged={refreshDashboard} notify={notify} />;
     }

@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Tags,
   WalletCards,
+  ListChecks,
   X
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
@@ -39,6 +40,7 @@ export type PageKey =
   | "places"
   | "categories"
   | "auto-linkage"
+  | "expense-sources"
   | "settings";
 
 export type NavItem = {
@@ -60,6 +62,7 @@ const recordItems: NavItem[] = [
 
 const historyItems: NavItem[] = [
   { key: "receipts", label: language => t(language, "expenseHistory"), icon: Search },
+  { key: "expense-sources", label: () => "出費源", icon: ListChecks },
   { key: "ai-library", label: language => t(language, "aiHistory"), icon: LibraryBig }
 ];
 

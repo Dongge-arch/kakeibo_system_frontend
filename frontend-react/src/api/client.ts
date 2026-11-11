@@ -403,10 +403,22 @@ export const api = {
     ) => post<{ ok: boolean; status: string; message?: string }>(`/auto-linkages/${connectionType}/login`, payload),
     run: (
       connectionType: AutoLinkagePlace["connectionType"],
-      payload: { runAction?: "start" | "submit"; challengeId?: string; captcha?: string; verificationCode?: string } = {}
+      payload: { runAction?: "start" | "submit"; challengeId?: string; captcha?: string; verificationCode?: string; jobId?: number } = {}
     ) => post<AutoLinkageRunResult>(`/auto-linkages/${connectionType}/run`, payload),
     remove: (connectionType: AutoLinkagePlace["connectionType"]) =>
-      remove<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`)
+      remove<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`),
+    gmailOAuthStart: () => post<{ ok: boolean; authorizationUrl: string }>("/auto-linkages/gmail/oauth/start", {})
+  },
+  expenseSource: {
+    list: () => get<import("./types").ExpenseSourceList>("/expense-sources"),
+    match: (sourceId: number, receiptId: string) =>
+      post<{ ok: boolean; message: string }>("/expense-sources/actions", { action: "match", sourceId, receiptId }),
+    unmatch: (sourceId: number) =>
+      post<{ ok: boolean; message: string }>("/expense-sources/actions", { action: "unmatch", sourceId }),
+    ignore: (sourceId: number, ignored = true) =>
+      post<{ ok: boolean; message: string }>("/expense-sources/actions", { action: "ignore", sourceId, ignored }),
+    rematch: () =>
+      post<{ ok: boolean; message: string; evaluated: number; matched: number }>("/expense-sources/actions", { action: "rematch" })
   },
   dashboard: {
     getLayout: () => get<DashboardLayoutItem[] | null>("/dashboard/layout"),

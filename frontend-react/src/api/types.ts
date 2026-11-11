@@ -165,6 +165,7 @@ export type AutoLinkagePlace = {
   lastLoginDate?: string;
   lastLoginTime?: string;
   executionLocation?: "aws" | "server" | "client";
+  authMode?: "password" | "oauth";
 };
 
 export type AutoLinkageRunResult = {
@@ -181,6 +182,39 @@ export type AutoLinkageRunResult = {
   registeredCount?: number;
   failedCount?: number;
   skipped?: boolean;
+  jobId?: number;
+};
+
+export type ExpenseSourceReceipt = {
+  receiptId: string;
+  supplierName: string;
+  receiptDate: string;
+  receiptTime: string;
+  totalPrice: number;
+  score?: number;
+};
+
+export type ExpenseSource = {
+  id: number;
+  sourceType: string;
+  transactionDate: string;
+  transactionTime: string;
+  merchantName: string;
+  amount: number;
+  currency: string;
+  direction: "DEBIT" | "CREDIT";
+  sourceKind: string;
+  accountLabel: string;
+  matchStatus: "MATCHED" | "UNMATCHED" | "IGNORED";
+  matchType: string;
+  matchScore: number;
+  matchedReceipt: ExpenseSourceReceipt | null;
+  candidates: ExpenseSourceReceipt[];
+};
+
+export type ExpenseSourceList = {
+  summary: { total: number; matched: number; unmatched: number; ignored: number };
+  sources: ExpenseSource[];
 };
 
 // ダッシュボードで表示可能なウィジェットID。
