@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, CircleCheck, Image, LoaderCircle, RefreshCw, Save, ScanLine, SkipForward } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { yen } from "../api/normalizers";
 import type { AiBatchCandidate, AiReceiptBatch } from "../api/aiBatchTypes";
@@ -29,6 +29,12 @@ export function AiBatchReview({ analysisId, category1, category2, prepare, onSav
   const editStart = useRef<ReceiptData | undefined>(undefined);
   const selected = batch?.receipts.find(item => item.candidateId === active);
   const waiting = batch?.status === "QUEUED" || batch?.status === "PROCESSING";
+  // 2026-12-02 Codex: マスタ未設定でもAIの未分類を画面に表示し、そのまま登録できるようにする。
+  const reviewCategory1 = useMemo(() => category1.some(item => item.category1Name === "その他")
+    ? category1 : [...category1, { category1Name: "その他" }], [category1]);
+  const reviewCategory2 = useMemo(() => category2.some(item =>
+    item.category1Name === "その他" && item.category2Name === "未分類")
+    ? category2 : [...category2, { category1Name: "その他", category2Name: "未分類", taxRate: 0.1 }], [category2]);
 
   useEffect(() => {
     let disposed = false;
@@ -206,8 +212,8 @@ export function AiBatchReview({ analysisId, category1, category2, prepare, onSav
               {selected.warnings.length > 0 && <ul className="ai-batch-warnings">{selected.warnings.map((warning, index) =>
                 <li key={index}>{warning}</li>)}</ul>}
               {selected.status === "PENDING" ? <>
-                <CandidateEditor key={selected.candidateId + ":" + selected.revision} candidate={selected} category1={category1}
-                  category2={category2} prepare={prepare} busy={busy} register={register} onChange={trackDraft}
+                <CandidateEditor key={selected.candidateId + ":" + selected.revision} candidate={selected} category1={reviewCategory1}
+                  category2={reviewCategory2} prepare={prepare} busy={busy} register={register} onChange={trackDraft}
                   reset={() => { form.current = undefined; editStart.current = undefined; }} />
                 <div className="ai-batch-controls">
                   <button type="button" className="command-button" disabled={busy} onClick={async () => {
