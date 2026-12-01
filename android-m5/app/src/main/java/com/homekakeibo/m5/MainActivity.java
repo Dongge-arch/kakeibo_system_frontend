@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
@@ -23,7 +24,6 @@ import java.util.Arrays;
 public final class MainActivity extends Activity {
     private static final String HOST = "d2558gy99ur07v.cloudfront.net";
     private static final String HOME = "https://" + HOST + "/";
-    private static final String SCANNER = "com.smartscanner.gts650";
     private static final int PICK_IMAGE = 1;
     private static final int SCAN_IMAGE = 2;
     private static final int CAMERA = 3;
@@ -54,6 +54,11 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public Bitmap getDefaultVideoPoster() {
+                // 2026-12-02 Codex: カメラ待機中はWeb側の案内を表示し、WebView既定の再生アイコンを重ねない。
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> result, FileChooserParams params) {
                 if (!trusted(Uri.parse(view.getUrl() == null ? "" : view.getUrl()))) {
                     result.onReceiveValue(null);
@@ -99,14 +104,8 @@ public final class MainActivity extends Activity {
     }
 
     private void openScanner() {
-        Intent scan = new Intent().setClassName(SCANNER, SCANNER + ".ReceiptScanActivity");
-        try { startActivityForResult(scan, SCAN_IMAGE); }
-        catch (ActivityNotFoundException | SecurityException error) {
-            new AlertDialog.Builder(this).setMessage("連携対応のスキャナー App を利用できません。保存済み JPEG を選択できます。")
-                .setPositiveButton("画像を選ぶ", (dialog, which) -> openPicker())
-                .setNegativeButton("キャンセル", (dialog, which) -> finishPicker(null))
-                .setOnCancelListener(dialog -> finishPicker(null)).show();
-        }
+        // 2026-12-02 Codex: 独立版のスキャナー App は更新・起動せず、家計簿内で読み取る。
+        startActivityForResult(new Intent(this, ReceiptScannerActivity.class), SCAN_IMAGE);
     }
 
     private void openPicker() {
