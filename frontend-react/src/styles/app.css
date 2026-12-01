@@ -6591,3 +6591,88 @@ textarea:focus-visible,
   .expense-source-candidate-title, .expense-source-no-candidate, .expense-source-ignore { margin-left: 0; }
   .expense-source-ignore { width: 100%; text-align: left; min-height: 40px; }
 }
+.ai-batch {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* 2026-12-01 Codex: 画面幅が変わっても、編集中の小票は一枚だけ表示する。 */
+.ai-batch-heading,
+.ai-batch-controls,
+.ai-batch-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-batch-heading { justify-content: space-between; margin-bottom: 0.75rem; }
+.ai-batch-heading h2, .ai-batch-heading p { margin: 0; }
+.ai-batch-message { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+.ai-batch-message span, .ai-batch-preview summary { display: flex; align-items: center; gap: 0.4rem; }
+.ai-batch-message:not(:empty) { margin-bottom: 0.75rem; }
+.ai-batch-history { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.7rem; }
+.ai-batch-layout, .ai-batch-work { display: grid; gap: 0.8rem; min-width: 0; align-items: start; }
+.ai-batch-form, .ai-batch-preview { min-width: 0; }
+.ai-batch-form { container-type: inline-size; }
+.ai-batch-form > .ai-batch-controls { margin-block: 0.5rem; }
+.ai-batch-form .prefix-input button { font-size: 0; flex: 0 0 2.75rem; padding-inline: 0; justify-content: center; }
+.ai-batch-form .prefix-input button svg { flex-shrink: 0; }
+.ai-batch-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(9rem, 13rem);
+  overflow-x: auto;
+  gap: 0.45rem;
+  padding: 0.2rem;
+}
+.ai-batch-list button {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.3rem 0.5rem;
+  align-items: start;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #d5ddd9);
+  border-radius: 8px;
+  padding: 0.55rem;
+}
+.ai-batch-list button[aria-current] { border-color: var(--accent, #147870); outline: 1px solid var(--accent, #147870); }
+.ai-batch-list button strong { display: block; overflow-wrap: anywhere; }
+.ai-batch-list button small { display: block; }
+.ai-batch-list button b { grid-column: 2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ai-batch-number { display: grid; place-items: center; min-height: 1.5rem; }
+.ai-batch-preview {
+  border-block: 1px solid var(--line, #d5ddd9);
+  padding-block: 0.5rem;
+  max-height: 38dvh;
+  overflow-y: auto;
+}
+.ai-batch-preview summary { cursor: pointer; font-weight: 600; min-height: 2rem; }
+.ai-batch-preview-actions { padding-block: 0.45rem; }
+.ai-batch-preview-actions a { color: inherit; text-decoration: none; }
+.ai-batch-image { position: relative; overflow: hidden; }
+.ai-batch-image img { display: block; width: 100%; }
+.ai-batch-image.is-cropped img { position: absolute; max-width: none; }
+.ai-batch-warnings { padding-inline-start: 1.35rem; overflow-wrap: anywhere; }
+.ai-batch-tax { padding-block: 0.75rem; }
+.ai-batch-tax .ai-batch-controls { margin-block-start: 0.5rem; }
+
+:root[data-device-page] .ai-batch .ai-batch-form .receipt-form--compact .form-grid--receipt {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (max-width: 38rem) {
+  .ai-batch-form .form-grid--receipt > :nth-child(-n + 2) { grid-column: 1 / -1; }
+}
+
+@container (min-width: 690px) {
+  .ai-batch-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
+  .ai-batch-preview { max-height: calc(100dvh - 9rem); overflow-y: auto; }
+}
+@container (min-width: 1110px) {
+  .ai-batch-layout { grid-template-columns: 10.5rem minmax(0, 1fr); }
+  .ai-batch-list { grid-auto-flow: row; grid-auto-columns: auto; max-height: calc(100dvh - 9rem); overflow-y: auto; }
+}

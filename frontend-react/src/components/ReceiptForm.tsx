@@ -58,6 +58,7 @@ type ReceiptFormProps = {
   submitLabel?: string;
   busy?: boolean;
   compact?: boolean;
+  onDraftChange?: (receipt: ReceiptFormType) => void;
   onSubmit: (receipt: ReceiptFormType) => Promise<void>;
 };
 
@@ -75,6 +76,7 @@ export function ReceiptForm({
   submitLabel = "登録",
   busy,
   compact,
+  onDraftChange,
   onSubmit
 }: ReceiptFormProps) {
   const [form, setForm] = useState<ReceiptFormType>(() => normalizeReceiptForForm(initial || emptyReceipt(), category2));
@@ -102,6 +104,14 @@ export function ReceiptForm({
     setBulkCategory1("");
     setBulkCategory2("");
   }, [initial, category2]);
+
+  useEffect(() => {
+    onDraftChange?.({
+      ...form,
+      invoiceRegistrationNumber: invoiceInput ? "T" + invoiceInput :
+        form.invoiceRegistrationNumber?.startsWith("A") ? form.invoiceRegistrationNumber : ""
+    });
+  }, [form, invoiceInput, onDraftChange]);
 
   const detailTotal = useMemo(
     () => form.receiptDetails.reduce((sum, item) => sum + parseNumber(item.totalPrice), 0),
@@ -406,7 +416,8 @@ export function ReceiptForm({
                 maxLength={13}
                 onChange={event => setInvoiceInput(event.target.value.replace(/\D/g, "").slice(0, 13))}
               />
-              <button type="button" onClick={lookupSupplier} disabled={lookupBusy || invoiceInput.length !== 13}>
+              <button type="button" aria-label="店舗情報を取得" title="店舗情報を取得"
+                onClick={lookupSupplier} disabled={lookupBusy || invoiceInput.length !== 13}>
                 <WandSparkles size={16} /> 店舗情報を取得
               </button>
             </div>

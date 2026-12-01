@@ -495,5 +495,26 @@ export const api = {
     historyDetail: (analysisId: string) => get<AiReceiptHistoryDetail>(`/ai/receipt/history/${encodeURIComponent(analysisId)}`),
     saveFinal: (analysisId: string, receiptInfo: ReceiptForm, receiptId?: string) =>
       post<{ ok: boolean; receiptId?: string }>("/ai/receipt/history/final", { analysisId, receiptInfo, receiptId })
+  },
+  aiBatch: {
+    createUpload: (mimeType: string, sizeBytes: number, checksum: string) =>
+      post<{ imageId: string; upload: { url: string; fields: Record<string, string> } }>(
+        "/ai/receipt/v2/uploads", { mimeType, sizeBytes, checksum }
+      ),
+    start: (imageId: string) =>
+      post<{ analysisId: string }>("/ai/receipt/v2/analyses", { imageId }),
+    list: () => get<{ analyses: import("./aiBatchTypes").AiBatchSummary[] }>("/ai/receipt/v2/analyses"),
+    detail: (id: string) => get<import("./aiBatchTypes").AiReceiptBatch>("/ai/receipt/v2/analyses/" + encodeURIComponent(id)),
+    view: (id: string) => get<{ url: string }>("/ai/receipt/v2/images/" + encodeURIComponent(id) + "/view"),
+    draft: (id: string, candidate: import("./aiBatchTypes").AiBatchCandidate, receiptInfo: ReceiptForm, status = candidate.status) =>
+      put<import("./aiBatchTypes").AiBatchCandidate>(
+        "/ai/receipt/v2/analyses/" + encodeURIComponent(id) + "/candidates/" + encodeURIComponent(candidate.candidateId),
+        { revision: candidate.revision, receiptInfo, status }
+      ),
+    register: (id: string, candidate: import("./aiBatchTypes").AiBatchCandidate, receiptInfo: ReceiptForm) =>
+      post<import("./aiBatchTypes").AiBatchCandidate>(
+        "/ai/receipt/v2/analyses/" + encodeURIComponent(id) + "/candidates/" + encodeURIComponent(candidate.candidateId) + "/register",
+        { revision: candidate.revision, receiptInfo }
+      )
   }
 };

@@ -1,9 +1,14 @@
 import { Camera, CheckCircle2, GalleryHorizontalEnd, LibraryBig, LoaderCircle, RefreshCw, ScanSearch, ShieldAlert, TextCursorInput, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { invoiceDigits, parseNumber, prepareReceiptImage, toTaxFlag } from "../api/normalizers";
+import type { AiBatchSummary } from "../api/aiBatchTypes";
 import type { Category1, Category2, ReceiptForm as ReceiptFormType, ReceiptItem, TaxFlag } from "../api/types";
 import { emptyReceipt, ReceiptForm } from "../components/ReceiptForm";
+import { AiBatchReview } from "./AiBatchReview";
+
+const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const maxImageSize = 20 * 1024 * 1024;
 
 type AiReceiptPageProps = {
   category1: Category1[];
@@ -15,7 +20,11 @@ type AiReceiptPageProps = {
 
 export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, notify }: AiReceiptPageProps) {
   const [image, setImage] = useState("");
-  const [mimeType, setMimeType] = useState("image/jpeg");
+  const original = useRef<Blob | null>(null);
+  const staged = useRef("");
+  const [batchId, setBatchId] = useState("");
+  const [batches, setBatches] = useState<AiBatchSummary[] | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
   const [inputMode, setInputMode] = useState<"image" | "text">("image");
   const [receiptText, setReceiptText] = useState("");
   const [analysisId, setAnalysisId] = useState("");
@@ -35,9 +44,15 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
     if (!file) return;
     stopCamera();
     setPreparingImage(true);
+    original.current = null;
+    staged.current = "";
     try {
+      if (!imageTypes.has(file.type) || !file.size || file.size > maxImageSize) {
+        throw new Error("20 MB 以下の JPEG、PNG、WebP 画像を選択してください。");
+      }
       const prepared = await prepareReceiptImage(file);
-      setMimeType(prepared.mimeType);
+      // 2026-12-01 Codex: プレビュー用の縮小画像で、S3へ送る原本を上書きしない。
+      original.current = file;
       setImage(prepared.dataUrl);
       setCaptured(true);
     } catch (error) {
@@ -96,11 +111,42 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-    setMimeType("image/jpeg");
-    setImage(dataUrl);
-    setCaptured(true);
-    stopCamera();
+    setPreparingImage(true);
+    try {
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      if (!blob) throw new Error("撮影画像を取り込めませんでした。");
+      original.current = blob;
+      staged.current = "";
+      setImage(await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(Error("画像を開けませんでした。"));
+        reader.readAsDataURL(blob);
+      }));
+      setCaptured(true);
+      stopCamera();
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setPreparingImage(false);
+    }
+  }
+
+  async function analyzeImage(blob: Blob) {
+    if (!staged.current) {
+      if (!blob.size || blob.size > maxImageSize) throw new Error("画像は20 MB以下にしてください。");
+      const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+      const checksum = btoa(String.fromCharCode(...new Uint8Array(digest)));
+      const { imageId, upload } = await api.aiBatch.createUpload(blob.type, blob.size, checksum);
+      const form = new FormData();
+      Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
+      form.append("file", blob, "receipt");
+      const uploaded = await fetch(upload.url, { method: "POST", body: form, credentials: "omit" });
+      if (!uploaded.ok) throw new Error("原画像を保存できませんでした。時間をおいてもう一度お試しください。");
+      staged.current = imageId;
+    }
+    const result = await api.aiBatch.start(staged.current);
+    setBatchId(result.analysisId);
   }
 
   async function analyze() {
@@ -115,10 +161,14 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
     }
     setAnalyzing(true);
     try {
+      if (inputMode === "image") {
+        if (!original.current) throw new Error("画像をもう一度選択してください。");
+        await analyzeImage(original.current);
+        return;
+      }
       const result = await api.ai.analyze({
-        imageBase64: inputMode === "image" ? image : "",
-        imageMimeType: inputMode === "image" ? mimeType : "text/plain",
-        receiptText: inputMode === "text" ? trimmedText : "",
+        imageMimeType: "text/plain",
+        receiptText: trimmedText,
         categories: { category1, category2 }
       });
       const normalized = normalizeAiResult(result);
@@ -167,7 +217,7 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
     }
   }
 
-  async function resolveAiTaxFlag(nextReceipt: ReceiptFormType): Promise<{ receipt: ReceiptFormType; needsUserSelection: boolean }> {
+  const resolveAiTaxFlag = useCallback(async (nextReceipt: ReceiptFormType): Promise<{ receipt: ReceiptFormType; needsUserSelection: boolean }> => {
     const invoiceNo = nextReceipt.invoiceRegistrationNumber ? `T${invoiceDigits(nextReceipt.invoiceRegistrationNumber)}` : "";
     if (invoiceNo.length === 14) {
       try {
@@ -203,7 +253,7 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
         needsTaxSelection: true
       }
     };
-  }
+  }, []);
 
   function applyAiTaxSelection(taxFlag: TaxFlag) {
     setReceipt(current => ({
@@ -218,7 +268,10 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
   function resetAiPage(restartCamera = false) {
     stopCamera();
     setImage("");
-    setMimeType("image/jpeg");
+    original.current = null;
+    staged.current = "";
+    setBatchId("");
+    setBatches(null);
     setInputMode("image");
     setReceiptText("");
     setAnalysisId("");
@@ -242,6 +295,24 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
     return () => stopCamera();
   }, [inputMode, image]);
 
+  async function loadBatches() {
+    if (batches) {
+      setBatches(null);
+      return;
+    }
+    setHistoryBusy(true);
+    try {
+      setBatches((await api.aiBatch.list()).analyses);
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
+  if (batchId) return <AiBatchReview key={batchId} analysisId={batchId} category1={category1}
+    category2={category2} prepare={resolveAiTaxFlag} onSaved={onSaved} onClose={() => resetAiPage()} notify={notify} />;
+
   return (
     <div className="ai-page-grid">
       <section className="panel ai-upload-panel">
@@ -250,16 +321,30 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
             <span className="section-kicker">AIレシート</span>
             <h2>画像解析</h2>
           </div>
-          <button type="button" className="command-button command-button--ghost" onClick={onOpenLibrary}>
-            <LibraryBig size={17} /> ライブラリ
-          </button>
+          <div className="ai-batch-controls">
+            <button type="button" className="command-button command-button--ghost" disabled={analyzing || historyBusy}
+              aria-expanded={Boolean(batches)} onClick={loadBatches}><LibraryBig size={17} /> 画像解析履歴</button>
+            <button type="button" className="command-button command-button--ghost" onClick={onOpenLibrary}>
+              <LibraryBig size={17} /> ライブラリ
+            </button>
+          </div>
         </div>
+        {batches && <div className="ai-batch-history">
+          {!batches.length && <p>画像解析履歴はありません。</p>}
+          {batches.map(entry => (
+            <button type="button" className="command-button" key={entry.analysisId} onClick={() => setBatchId(entry.analysisId)}>
+              {new Date(entry.updatedAt).toLocaleString("ja-JP")} · {
+                ({ READY: "確認へ", PARTIAL: "一部取得", FAILED: "再試行", QUEUED: "受付済み", PROCESSING: "解析中" })[entry.status]
+              }
+            </button>
+          ))}
+        </div>}
 
         <div className="segmented ai-input-mode">
-          <button type="button" className={inputMode === "image" ? "active" : ""} onClick={() => setInputMode("image")}> 
+          <button type="button" className={inputMode === "image" ? "active" : ""} disabled={analyzing} onClick={() => setInputMode("image")}>
             <ScanSearch size={17} /> 画像
           </button>
-          <button type="button" className={inputMode === "text" ? "active" : ""} onClick={() => setInputMode("text")}> 
+          <button type="button" className={inputMode === "text" ? "active" : ""} disabled={analyzing} onClick={() => setInputMode("text")}>
             <TextCursorInput size={17} /> 文字
           </button>
         </div>
@@ -302,14 +387,17 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
                       <Camera size={20} /> {cameraActive ? "撮影する" : "カメラを開く"}
                     </button>
                     <label className="command-button command-button--ghost scanner-gallery-button">
-                      <GalleryHorizontalEnd size={17} /> 写真から選択
-                      <input type="file" accept="image/*" disabled={preparingImage} onChange={event => pickImage(event.target.files?.[0])} />
+                      <GalleryHorizontalEnd size={17} /> {navigator.userAgent.includes("HomeKakeiboM5") ? "スキャン・画像取込" : "写真から選択"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={preparingImage}
+                        onChange={event => { void pickImage(event.target.files?.[0]); event.target.value = ""; }} />
                     </label>
                     {preparingImage && <p className="ai-upload-guidance"><LoaderCircle className="spin" size={16} /> 画像を準備しています...</p>}
                   </>
                 ) : (
                   <>
-                    <button type="button" className="command-button command-button--ghost" onClick={() => {
+                    <button type="button" className="command-button command-button--ghost" disabled={analyzing} onClick={() => {
+                      original.current = null;
+                      staged.current = "";
                       setImage("");
                       setCaptured(false);
                       setCameraError("");
@@ -364,7 +452,7 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
           </section>
         </div>
       )}
-      <ReceiptForm
+      {inputMode === "text" && analysisId && <ReceiptForm
         key={analysisId || image || "ai-form"}
         category1={category1}
         category2={category2}
@@ -373,7 +461,7 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
         busy={saving}
         compact
         onSubmit={save}
-      />
+      />}
     </div>
   );
 }
