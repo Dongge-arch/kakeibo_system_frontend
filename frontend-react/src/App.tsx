@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { api } from "./api/client";
+import { ChartNoAxesCombined, LogOut } from "lucide-react";
+import { api, readOnlySnapshot } from "./api/client";
 import { currentMonth, groupReceipts, monthRange } from "./api/normalizers";
 import type { AiUsageSummary, AppSettings, Budget, Income, ReceiptSummary, RecurringExpense } from "./api/types";
 import { Layout, navItems, type PageKey } from "./components/Layout";
@@ -57,6 +58,10 @@ export default function App() {
     window.setTimeout(() => setModuleToast(current => current?.message === message ? null : current), 3200);
   }, []);
 
+  if (readOnlySnapshot) {
+    return <SnapshotReceiptApp auth={auth} toast={moduleToast} notify={notifyModule}
+      closeToast={() => setModuleToast(null)} />;
+  }
   if (module === "portal") {
     return <PortalPage session={auth.session} onOpen={setModule} onLogin={() => setModule("login")} onLogout={auth.logout} />;
   }
@@ -76,6 +81,31 @@ export default function App() {
     </ModuleShell>;
   }
   return <KakeiboApp auth={auth} onPortal={() => setModule("portal")} />;
+}
+
+// 2026-12-03 Codex: 公開スナップショットは登録・編集のない支出照会画面に限定する。
+function SnapshotReceiptApp({ auth, toast, notify, closeToast }: {
+  auth: ReturnType<typeof useAuth>;
+  toast: ToastState | null;
+  notify: (message: string, tone?: ToastState["tone"]) => void;
+  closeToast: () => void;
+}) {
+  const master = useMasterData(auth.session?.userId || "");
+  return <div className="module-shell">
+    <header className="module-header">
+      <div className="module-title"><ChartNoAxesCombined size={22} /><strong>家計簿</strong></div>
+      <span className="module-brand">移行済み帳簿・閲覧専用</span>
+      {auth.session && <button type="button" className="module-back" onClick={() => void auth.logout()}>
+        <LogOut size={17} /> ログアウト
+      </button>}
+    </header>
+    <main className="module-main">
+      {auth.session
+        ? <ReceiptsPage category1={master.category1} category2={master.category2} onChanged={() => {}} notify={notify} readOnly />
+        : <AccountGate login={auth.login} register={auth.register} notify={notify} allowRegistration={false} />}
+    </main>
+    {toast && <Toast message={toast.message} tone={toast.tone} onClose={closeToast} />}
+  </div>;
 }
 
 function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPortal: () => void }) {

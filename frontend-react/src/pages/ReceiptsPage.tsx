@@ -42,6 +42,7 @@ type ReceiptsPageProps = {
   category2: Category2[];
   onChanged: () => void;
   notify: (message: string, tone?: "success" | "error" | "info") => void;
+  readOnly?: boolean;
 };
 
 type SearchForm = {
@@ -67,7 +68,7 @@ const exportLabels = {
   pdf: "PDF"
 } as const;
 
-export function ReceiptsPage({ category1, category2, onChanged, notify }: ReceiptsPageProps) {
+export function ReceiptsPage({ category1, category2, onChanged, notify, readOnly = false }: ReceiptsPageProps) {
   /**
    * 登録済みレシートの検索、編集、削除、Excel/PDF出力を行う画面。
    *
@@ -308,12 +309,12 @@ export function ReceiptsPage({ category1, category2, onChanged, notify }: Receip
             <h2>出費検索</h2>
           </div>
           <div className="toolbar-actions">
-            <button type="button" className="command-button command-button--ghost" onClick={() => exportFile("excel")} disabled={!!exporting}>
+            {!readOnly && <><button type="button" className="command-button command-button--ghost" onClick={() => exportFile("excel")} disabled={!!exporting}>
               <FileSpreadsheet size={17} /> Excel
             </button>
             <button type="button" className="command-button command-button--ghost" onClick={() => exportFile("pdf")} disabled={!!exporting}>
               <FileText size={17} /> PDF
-            </button>
+            </button></>}
             <button type="button" className="command-button command-button--ghost" onClick={() => runSearch()} disabled={loading}>
               <RefreshCw size={17} className={loading ? "spin" : ""} /> 更新
             </button>
@@ -427,12 +428,12 @@ export function ReceiptsPage({ category1, category2, onChanged, notify }: Receip
                   </div>
                 )}
 
-                <div className="receipt-card-actions">
+                {!readOnly && <div className="receipt-card-actions">
                   <button type="button" className="command-button command-button--ghost" onClick={() => setEditing(receipt)}>
                     <Pencil size={16} /> 編集
                   </button>
                   <IconButton label="削除" icon={Trash2} variant="danger" onClick={() => remove(receipt.receiptId)} />
-                </div>
+                </div>}
               </article>
             );
           })}
@@ -512,7 +513,7 @@ export function ReceiptsPage({ category1, category2, onChanged, notify }: Receip
         </div>
       )}
 
-      {editing && (
+      {!readOnly && editing && (
         <div className="drawer-layer">
           <div className="drawer">
             <div className="drawer-head">

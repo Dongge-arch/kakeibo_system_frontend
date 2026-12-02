@@ -38,6 +38,7 @@ type RuntimeFrontendConfig = {
   apiKey?: string;
   VITE_API_BASE_URL?: string;
   VITE_API_KEY?: string;
+  readOnlySnapshot?: boolean;
 };
 
 declare global {
@@ -67,6 +68,10 @@ const APP_API_KEY =
   RUNTIME_CONFIG.VITE_API_KEY ||
   import.meta.env?.VITE_API_KEY ||
   "";
+export const readOnlySnapshot = RUNTIME_CONFIG.readOnlySnapshot === true;
+// 2026-12-03 Codex: 同一サイトの公開閲覧版だけ Cloudflare Access の Cookie を送る。
+const snapshotCredentials = readOnlySnapshot && typeof window !== "undefined"
+  && API_BASE_URL === window.location.origin;
 const TOKEN_KEY = "kakeibo.auth.token";
 const SESSION_KEY = "kakeibo.auth.session";
 const SESSION_COOKIE_KEY = "kakeibo_auth_session";
@@ -172,7 +177,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      credentials: "omit",
+      credentials: snapshotCredentials ? "same-origin" : "omit",
       mode: "cors",
       ...init,
       headers

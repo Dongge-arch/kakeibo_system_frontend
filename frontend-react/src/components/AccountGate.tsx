@@ -5,9 +5,10 @@ type Props = {
   login: (email: string, password: string) => Promise<unknown>;
   register: (email: string, password: string) => Promise<unknown>;
   notify: (message: string, tone?: "success" | "error" | "info") => void;
+  allowRegistration?: boolean;
 };
 
-export function AccountGate({ login, register, notify }: Props) {
+export function AccountGate({ login, register, notify, allowRegistration = true }: Props) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,8 +36,8 @@ export function AccountGate({ login, register, notify }: Props) {
         {mode === "login" ? <LogIn size={17} /> : <UserPlus size={17} />}{mode === "login" ? "ログイン" : "新規登録"}
       </button>
     </form>
-    <button type="button" className="text-command" onClick={() => setMode(mode === "login" ? "register" : "login")}>
+    {allowRegistration && <button type="button" className="text-command" onClick={() => setMode(mode === "login" ? "register" : "login")}>
       {mode === "login" ? "アカウントを作成" : "ログインに戻る"}
-    </button>
+    </button>}
   </section>;
 }
