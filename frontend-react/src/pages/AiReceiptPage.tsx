@@ -138,10 +138,19 @@ export function AiReceiptPage({ category1, category2, onSaved, onOpenLibrary, no
       const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
       const checksum = btoa(String.fromCharCode(...new Uint8Array(digest)));
       const { imageId, upload } = await api.aiBatch.createUpload(blob.type, blob.size, checksum);
-      const form = new FormData();
-      Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
-      form.append("file", blob, "receipt");
-      const uploaded = await fetch(upload.url, { method: "POST", body: form, credentials: "omit" });
+      let uploaded: Response;
+      if (upload.method === "PUT") {
+        // 2026-12-03 Codex: 本機の署名付きURLの場合は同一オリジンにだけ送信する。
+        const url = new URL(upload.url, window.location.origin);
+        if (url.origin !== window.location.origin) throw new Error("画像の保存先を確認できません。");
+        uploaded = await fetch(url, { method: "PUT", body: blob, credentials: "same-origin",
+          headers: { "Content-Type": blob.type } });
+      } else {
+        const form = new FormData();
+        Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
+        form.append("file", blob, "receipt");
+        uploaded = await fetch(upload.url, { method: "POST", body: form, credentials: "omit" });
+      }
       if (!uploaded.ok) throw new Error("原画像を保存できませんでした。時間をおいてもう一度お試しください。");
       staged.current = imageId;
     }

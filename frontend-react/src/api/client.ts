@@ -503,7 +503,7 @@ export const api = {
   },
   aiBatch: {
     createUpload: (mimeType: string, sizeBytes: number, checksum: string) =>
-      post<{ imageId: string; upload: { url: string; fields: Record<string, string> } }>(
+      post<{ imageId: string; upload: { url: string; fields: Record<string, string>; method?: "PUT" } }>(
         "/ai/receipt/v2/uploads", { mimeType, sizeBytes, checksum }
       ),
     start: (imageId: string) =>
