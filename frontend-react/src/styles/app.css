@@ -6577,6 +6577,9 @@ textarea:focus-visible,
 /* 2026-12-05 Codex: Home Server の時間設定を旧Lambda用の固定スケジュールと分離する。 */
 .home-linkage { display: grid; gap: 16px; min-width: 0; }
 .home-linkage .linkage-section--automatic { display: none; }
+.home-linkage-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.home-linkage-nav button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 10px; }
+.home-linkage-master { min-height: 42px; }
 .home-linkage-schedules h2,
 .home-linkage-row-title,
 .home-linkage-row-footer { display: flex; align-items: center; gap: 8px; }

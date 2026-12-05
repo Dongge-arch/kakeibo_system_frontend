@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ChartNoAxesCombined, LogOut } from "lucide-react";
+import { Cable, CalendarClock, ChartNoAxesCombined, LogOut } from "lucide-react";
 import { api, homeLinkageSchedules, readOnlySnapshot } from "./api/client";
 import { currentMonth, groupReceipts, monthRange } from "./api/normalizers";
 import type { AiUsageSummary, AppSettings, Budget, Income, ReceiptSummary, RecurringExpense } from "./api/types";
@@ -120,6 +120,8 @@ function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPo
   const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpense[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [linkageView, setLinkageView] = useState<"schedules" | "services">("schedules");
+  const [linkageSaving, setLinkageSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const lastSessionUser = useRef<string | null>(auth.session?.userId || null);
@@ -266,6 +268,22 @@ function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPo
     applySettings(next);
   }
 
+  async function setLinkageEnabled(enabled: boolean) {
+    setLinkageSaving(true);
+    try {
+      // 2026-12-05 Codex: 他の設定を保持し、連携のON/OFFだけをアプリ設定に反映する。
+      const current = await api.settings.get();
+      const next = { ...defaultSettings, ...current, autoLinkageEnabled: enabled };
+      await api.settings.save(next);
+      previewSettings(next);
+      notify(enabled ? "出費自動連携を有効にしました。" : "出費自動連携を停止しました。", "success");
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setLinkageSaving(false);
+    }
+  }
+
   function renderPage() {
     if (!auth.session) {
       return (
@@ -360,8 +378,27 @@ function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPo
       );
       return homeLinkageSchedules ? (
         <div className="home-linkage">
-          {linkagePage}
-          <HomeLinkageSchedules featureEnabled={settings.autoLinkageEnabled} notify={notify} />
+          <div className="home-linkage-toolbar">
+            <div className="segmented-control home-linkage-nav" role="group" aria-label="出費自動連携の表示">
+              <button type="button" className={linkageView === "schedules" ? "is-active" : ""}
+                aria-pressed={linkageView === "schedules"} onClick={() => setLinkageView("schedules")}>
+                <CalendarClock size={17} />実行予定
+              </button>
+              <button type="button" className={linkageView === "services" ? "is-active" : ""}
+                aria-pressed={linkageView === "services"} onClick={() => setLinkageView("services")}>
+                <Cable size={17} />連携先
+              </button>
+            </div>
+            <label className="linkage-switch home-linkage-master">
+              <input type="checkbox" aria-label="出費自動連携の全体設定" checked={settings.autoLinkageEnabled}
+                disabled={linkageSaving} onChange={event => void setLinkageEnabled(event.target.checked)} />
+              <span>全体 {settings.autoLinkageEnabled ? "ON" : "OFF"}</span>
+            </label>
+          </div>
+          <div hidden={linkageView !== "schedules"}>
+            <HomeLinkageSchedules featureEnabled={settings.autoLinkageEnabled} notify={notify} />
+          </div>
+          <div hidden={linkageView !== "services"}>{linkagePage}</div>
         </div>
       ) : linkagePage;
     }
