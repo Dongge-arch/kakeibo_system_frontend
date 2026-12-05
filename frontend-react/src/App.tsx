@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ChartNoAxesCombined, LogOut } from "lucide-react";
-import { api, readOnlySnapshot } from "./api/client";
+import { api, homeLinkageSchedules, readOnlySnapshot } from "./api/client";
 import { currentMonth, groupReceipts, monthRange } from "./api/normalizers";
 import type { AiUsageSummary, AppSettings, Budget, Income, ReceiptSummary, RecurringExpense } from "./api/types";
 import { Layout, navItems, type PageKey } from "./components/Layout";
@@ -22,6 +22,7 @@ import { RecurringExpensePage } from "./pages/RecurringExpensePage";
 import { ReceiptsPage } from "./pages/ReceiptsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AutoLinkagePage } from "./pages/AutoLinkagePage";
+import { HomeLinkageSchedules } from "./components/HomeLinkageSchedules";
 import { AccountGate } from "./components/AccountGate";
 import { ModuleShell } from "./components/ModuleShell";
 import { ChildcarePage } from "./pages/ChildcarePage";
@@ -350,13 +351,19 @@ function KakeiboApp({ auth, onPortal }: { auth: ReturnType<typeof useAuth>; onPo
       );
     }
     if (page === "auto-linkage") {
-      return (
+      const linkagePage = (
         <AutoLinkagePage
           notify={notify}
           featureEnabled={settings.autoLinkageEnabled}
           onOpenSettings={() => setPage("settings")}
         />
       );
+      return homeLinkageSchedules ? (
+        <div className="home-linkage">
+          {linkagePage}
+          <HomeLinkageSchedules featureEnabled={settings.autoLinkageEnabled} notify={notify} />
+        </div>
+      ) : linkagePage;
     }
     return (
       <SettingsPage

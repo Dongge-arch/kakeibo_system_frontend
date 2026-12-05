@@ -32,6 +32,7 @@ import type {
   ShoppingPlan,
   ShoppingPreview
 } from "./homeTypes";
+import type { LinkageSchedule, LinkageTiming } from "./linkageTypes";
 
 type RuntimeFrontendConfig = {
   apiBaseUrl?: string;
@@ -39,6 +40,7 @@ type RuntimeFrontendConfig = {
   VITE_API_BASE_URL?: string;
   VITE_API_KEY?: string;
   readOnlySnapshot?: boolean;
+  homeLinkageSchedules?: boolean;
 };
 
 declare global {
@@ -69,6 +71,13 @@ const APP_API_KEY =
   import.meta.env?.VITE_API_KEY ||
   "";
 export const readOnlySnapshot = RUNTIME_CONFIG.readOnlySnapshot === true;
+export const homeLinkageSchedules = RUNTIME_CONFIG.homeLinkageSchedules === true;
+export const homeLinkageChanged = "kakeibo:home-linkage-changed";
+
+function linkageChanged<T>(value: T): T {
+  if (homeLinkageSchedules) window.dispatchEvent(new Event(homeLinkageChanged));
+  return value;
+}
 // 2026-12-05 Codex: 閲覧専用かどうかに関係なく、同一オリジンの API には Access の Cookie を送る。
 const sameOriginCredentials = typeof window !== "undefined" && API_BASE_URL === window.location.origin;
 const TOKEN_KEY = "kakeibo.auth.token";
@@ -400,7 +409,7 @@ export const api = {
     update: (
       connectionType: AutoLinkagePlace["connectionType"],
       payload: { accountId: string; password?: string; enabled: boolean }
-    ) => put<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`, payload),
+    ) => put<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`, payload).then(linkageChanged),
     login: (
       connectionType: AutoLinkagePlace["connectionType"],
       payload: { accountId: string; password?: string }
@@ -408,10 +417,15 @@ export const api = {
     run: (
       connectionType: AutoLinkagePlace["connectionType"],
       payload: { runAction?: "start" | "submit"; challengeId?: string; captcha?: string; verificationCode?: string; jobId?: number } = {}
-    ) => post<AutoLinkageRunResult>(`/auto-linkages/${connectionType}/run`, payload),
+    ) => post<AutoLinkageRunResult>(`/auto-linkages/${connectionType}/run`, payload).then(linkageChanged),
     remove: (connectionType: AutoLinkagePlace["connectionType"]) =>
-      remove<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`),
+      remove<{ ok: boolean; message?: string }>(`/auto-linkages/${connectionType}`).then(linkageChanged),
     gmailOAuthStart: () => post<{ ok: boolean; authorizationUrl: string }>("/auto-linkages/gmail/oauth/start", {})
+  },
+  homeLinkage: {
+    list: () => get<{ featureEnabled: boolean; schedules: LinkageSchedule[] }>("/auto-linkage-schedules"),
+    save: (service: string, timing: LinkageTiming) =>
+      put<{ ok: boolean }>(`/auto-linkage-schedules/${encodeURIComponent(service)}`, timing)
   },
   expenseSource: {
     list: () => get<import("./types").ExpenseSourceList>("/expense-sources"),

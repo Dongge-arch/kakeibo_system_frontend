@@ -6574,6 +6574,25 @@ textarea:focus-visible,
 .linkage-oauth-action { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .linkage-oauth-action p { flex-basis: 100%; margin: 0; }
 
+/* 2026-12-05 Codex: Home Server の時間設定を旧Lambda用の固定スケジュールと分離する。 */
+.home-linkage { display: grid; gap: 16px; min-width: 0; }
+.home-linkage .linkage-section--automatic { display: none; }
+.home-linkage-schedules h2,
+.home-linkage-row-title,
+.home-linkage-row-footer { display: flex; align-items: center; gap: 8px; }
+.home-linkage-row-title,
+.home-linkage-row-footer { justify-content: space-between; }
+.home-linkage-schedule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-linkage-schedule { display: grid; align-content: start; gap: 12px; padding: 14px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
+.home-linkage-timing { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; align-items: end; }
+.home-linkage-timing .field, .home-linkage-timing input, .home-linkage-timing select { min-width: 0; width: 100%; }
+.home-linkage-timing img { max-width: 100%; }
+.home-linkage-row-footer small { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 740px) {
+  .home-linkage-schedule-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 720px) {
   .expense-source-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .expense-source-summary > div:nth-child(2) { border-right: 0; }
